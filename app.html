@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Контроль поручений — Руководитель Аппарата</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; background: #f4f6f8; color: #1a1a2e; min-height: 100vh; }
+
+  /* Header */
+  .app-header { background: #1a1a2e; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+  .app-header h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.3px; }
+  .app-header .subtitle { font-size: 12px; color: #8a9bb8; margin-top: 2px; }
+
+  /* Dashboard */
+  .dashboard { background: #fff; border-bottom: 1px solid #e0e4ea; padding: 14px 24px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .dash-card { display: flex; flex-direction: column; align-items: center; padding: 8px 18px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; transition: border-color .15s, box-shadow .15s; min-width: 90px; }
+  .dash-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .dash-card.active { border-color: currentColor; }
+  .dash-card .count { font-size: 24px; font-weight: 700; line-height: 1; }
+  .dash-card .label { font-size: 11px; margin-top: 3px; font-weight: 500; }
+  .dash-card.red { color: #c0392b; background: #fdf2f2; }
+  .dash-card.yellow { color: #b7770d; background: #fdf8e1; }
+  .dash-card.green { color: #1e7e34; background: #edfaf1; }
+  .dash-card.gray { color: #6c757d; background: #f2f3f5; }
+  .dash-card.total { color: #1a1a2e; background: #eef0f5; }
+  .dash-sep { width: 1px; height: 40px; background: #e0e4ea; margin: 0 4px; }
+
+  /* Navigation */
+  .nav { background: #fff; border-bottom: 1px solid #e0e4ea; display: flex; overflow-x: auto; padding: 0 16px; }
+  .nav-item { padding: 12px 16px; cursor: pointer; white-space: nowrap; border-bottom: 3px solid transparent; color: #555; font-size: 13px; font-weight: 500; transition: color .15s, border-color .15s; }
+  .nav-item:hover { color: #1a1a2e; }
+  .nav-item.active { color: #1a1a2e; border-bottom-color: #1a1a2e; }
+
+  /* Main content */
+  .main { padding: 20px 24px; max-width: 1400px; }
+
+  /* Toolbar */
+  .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+  .toolbar input[type=text] { flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid #d0d5de; border-radius: 5px; font-size: 13px; }
+  .toolbar input[type=text]:focus { outline: none; border-color: #1a1a2e; }
+  .filter-btns { display: flex; gap: 6px; }
+  .filter-btn { padding: 7px 13px; border: 1px solid #d0d5de; border-radius: 5px; cursor: pointer; font-size: 12px; background: #fff; color: #555; transition: all .15s; }
+  .filter-btn:hover { background: #f0f2f5; }
+  .filter-btn.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+  .btn { padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500; transition: background .15s; }
+  .btn-primary { background: #1a1a2e; color: #fff; }
+  .btn-primary:hover { background: #2d2d4e; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-outline { background: #fff; border: 1px solid #d0d5de; color: #333; }
+  .btn-outline:hover { background: #f0f2f5; }
+  .btn-danger { background: #c0392b; color: #fff; }
+  .btn-danger:hover { background: #a93226; }
+  .btn-letter { background: #2c7be5; color: #fff; }
+  .btn-letter:hover { background: #1a68c9; }
+
+  /* Table */
+  .table-wrap { background: #fff; border-radius: 8px; border: 1px solid #e0e4ea; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { background: #f8f9fc; }
+  th { padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 600; color: #6c757d; border-bottom: 1px solid #e0e4ea; white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f0f2f5; vertical-align: top; font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafbfc; }
+
+  /* Status badge */
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge-red { background: #fdf2f2; color: #c0392b; border: 1px solid #f5c6c2; }
+  .badge-yellow { background: #fdf8e1; color: #b7770d; border: 1px solid #f0d98c; }
+  .badge-green { background: #edfaf1; color: #1e7e34; border: 1px solid #a3d9b1; }
+  .badge-gray { background: #f2f3f5; color: #6c757d; border: 1px solid #d0d5de; }
+
+  /* Row left border by status */
+  tr.status-red td:first-child { border-left: 3px solid #c0392b; padding-left: 9px; }
+  tr.status-yellow td:first-child { border-left: 3px solid #f0b429; padding-left: 9px; }
+  tr.status-green td:first-child { border-left: 3px solid #27ae60; padding-left: 9px; }
+  tr.status-gray td:first-child { border-left: 3px solid #adb5bd; padding-left: 9px; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 48px 24px; color: #9aa5b4; }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+  /* Modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 10px; width: 640px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); display: flex; flex-direction: column; box-shadow: 0 8px 40px rgba(0,0,0,.2); }
+  .modal-header { padding: 18px 24px 14px; border-bottom: 1px solid #e0e4ea; display: flex; align-items: center; justify-content: space-between; }
+  .modal-header h2 { font-size: 16px; font-weight: 600; }
+  .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: #6c757d; line-height: 1; padding: 2px 6px; }
+  .modal-close:hover { color: #1a1a2e; }
+  .modal-body { padding: 20px 24px; overflow-y: auto; flex: 1; }
+  .modal-footer { padding: 14px 24px; border-top: 1px solid #e0e4ea; display: flex; justify-content: flex-end; gap: 10px; }
+
+  /* Form */
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; color: #555; margin-bottom: 5px; }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 11px; border: 1px solid #d0d5de; border-radius: 5px; font-size: 13px; font-family: inherit; }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: #1a1a2e; }
+  .form-group textarea { resize: vertical; min-height: 72px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-check { display: flex; align-items: center; gap: 8px; }
+  .form-check input[type=checkbox] { width: 16px; height: 16px; accent-color: #1a1a2e; }
+
+  /* Letter modal */
+  .letter-box { background: #f8f9fc; border: 1px solid #e0e4ea; border-radius: 6px; padding: 16px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; min-height: 200px; }
+
+  /* Analysis section */
+  .analysis-card { background: #fff; border: 1px solid #e0e4ea; border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
+  .analysis-card-header { padding: 12px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #f0f2f5; }
+  .analysis-card-body { padding: 12px 16px; font-size: 13px; line-height: 1.6; color: #333; }
+  .analysis-card-meta { font-size: 11px; color: #9aa5b4; }
+
+  /* Meetings */
+  .meeting-row { display: grid; grid-template-columns: 110px 80px 1fr 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid #f0f2f5; font-size: 13px; }
+  .meeting-row:last-child { border-bottom: none; }
+  .meeting-row.header { background: #f8f9fc; font-size: 12px; font-weight: 600; color: #6c757d; }
+
+  /* Checkbox toggle in table */
+  .status-toggle { cursor: pointer; accent-color: #1a1a2e; width: 15px; height: 15px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #f0f2f5; }
+  ::-webkit-scrollbar-thumb { background: #c0c7d0; border-radius: 3px; }
+
+  @media (max-width: 700px) {
+    .form-row { grid-template-columns: 1fr; }
+    .main { padding: 14px 12px; }
+    .meeting-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div>
+    <h1>Контроль поручений</h1>
+    <div class="subtitle">Руководитель Аппарата</div>
+  </div>
+</div>
+
+<!-- Dashboard -->
+<div class="dashboard" id="dashboard">
+  <div class="dash-card red" onclick="filterByUrgency('red')" id="dash-red">
+    <span class="count" id="cnt-red">0</span>
+    <span class="label">Просрочено</span>
+  </div>
+  <div class="dash-card yellow" onclick="filterByUrgency('yellow')" id="dash-yellow">
+    <span class="count" id="cnt-yellow">0</span>
+    <span class="label">До 3 дней</span>
+  </div>
+  <div class="dash-card green" onclick="filterByUrgency('green')" id="dash-green">
+    <span class="count" id="cnt-green">0</span>
+    <span class="label">В норме</span>
+  </div>
+  <div class="dash-card gray" onclick="filterByUrgency('gray')" id="dash-gray">
+    <span class="count" id="cnt-gray">0</span>
+    <span class="label">Исполнено</span>
+  </div>
+  <div class="dash-sep"></div>
+  <div class="dash-card total" onclick="filterByUrgency(null)" id="dash-total">
+    <span class="count" id="cnt-total">0</span>
+    <span class="label">Всего</span>
+  </div>
+</div>
+
+<!-- Navigation -->
+<div class="nav" id="nav">
+  <div class="nav-item active" onclick="switchTab(0)">Внешние</div>
+  <div class="nav-item" onclick="switchTab(1)">Внутренние</div>
+  <div class="nav-item" onclick="switchTab(2)">Генеральный директор</div>
+  <div class="nav-item" onclick="switchTab(3)">Зам. Председателя</div>
+  <div class="nav-item" onclick="switchTab(4)">Юристам</div>
+  <div class="nav-item" onclick="switchTab(5)">Расписание заседаний</div>
+  <div class="nav-item" onclick="switchTab(6)">Анализ и рекомендации</div>
+</div>
+
+<div class="main">
+
+  <!-- Toolbar (hidden for meetings and analysis) -->
+  <div class="toolbar" id="toolbar">
+    <input type="text" id="search-input" placeholder="Поиск по сути, источнику, исполнителю…" oninput="renderTable()">
+    <div class="filter-btns" id="filter-btns">
+      <button class="filter-btn active" onclick="setFilter('all')">Все</button>
+      <button class="filter-btn" onclick="setFilter('red')">Просрочено</button>
+      <button class="filter-btn" onclick="setFilter('yellow')">До 3 дней</button>
+      <button class="filter-btn" onclick="setFilter('green')">В норме</button>
+      <button class="filter-btn" onclick="setFilter('gray')">Исполнено</button>
+    </div>
+    <button class="btn btn-primary" onclick="openModal()">+ Добавить поручение</button>
+  </div>
+
+  <!-- Meetings toolbar -->
+  <div class="toolbar" id="toolbar-meetings" style="display:none">
+    <button class="btn btn-primary" onclick="openMeetingModal()">+ Добавить заседание</button>
+  </div>
+
+  <!-- Assignments table -->
+  <div class="table-wrap" id="table-wrap">
+    <table id="assignments-table">
+      <thead>
+        <tr>
+          <th style="width:40px">№</th>
+          <th>Суть поручения</th>
+          <th>Источник</th>
+          <th>Исполнитель</th>
+          <th>Срок</th>
+          <th>Статус</th>
+          <th>Исп.</th>
+          <th style="width:130px">Действия</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Meetings section -->
+  <div id="meetings-section" style="display:none">
+    <div class="table-wrap">
+      <div class="meeting-row header">
+        <span>Дата</span><span>Время</span><span>Орган</span><span>Вопрос</span><span></span>
+      </div>
+      <div id="meetings-body"></div>
+    </div>
+  </div>
+
+  <!-- Analysis section -->
+  <div id="analysis-section" style="display:none"></div>
+
+</div>
+
+<!-- Add/Edit Assignment Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Новое поручение</h2>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="f-id">
+      <div class="form-group">
+        <label>Суть поручения *</label>
+        <textarea id="f-text" rows="3" placeholder="Опишите задачу…"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Источник (кем дано)</label>
+          <input type="text" id="f-source" placeholder="Организация / ФИО">
+        </div>
+        <div class="form-group">
+          <label>Исполнитель (кому дано)</label>
+          <input type="text" id="f-executor" placeholder="ФИО / должность">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Срок исполнения *</label>
+          <input type="date" id="f-deadline">
+        </div>
+        <div class="form-group" style="display:flex;align-items:flex-end;padding-bottom:4px">
+          <label class="form-check">
+            <input type="checkbox" id="f-done" class="status-toggle">
+            Отмечено исполненным
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Рекомендации по анализу</label>
+        <textarea id="f-analysis" rows="3" placeholder="Что изучить, у кого запросить данные, какие документы поднять…"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Дополнительно</label>
+        <textarea id="f-note" rows="2" placeholder="Свободный комментарий…"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-primary" onclick="saveAssignment()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Meeting Modal -->
+<div class="modal-overlay" id="meeting-modal">
+  <div class="modal" style="width:480px">
+    <div class="modal-header">
+      <h2 id="meeting-modal-title">Новое заседание</h2>
+      <button class="modal-close" onclick="closeMeetingModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="mf-id">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Дата *</label>
+          <input type="date" id="mf-date">
+        </div>
+        <div class="form-group">
+          <label>Время</label>
+          <input type="time" id="mf-time">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Орган</label>
+        <select id="mf-organ">
+          <option>Подкомитет</option>
+          <option>Комитет</option>
+          <option>Совет директоров</option>
+          <option>Другое</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Вопрос на рассмотрении *</label>
+        <textarea id="mf-question" rows="3"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeMeetingModal()">Отмена</button>
+      <button class="btn btn-primary" onclick="saveMeeting()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Letter Modal -->
+<div class="modal-overlay" id="letter-modal">
+  <div class="modal" style="width:600px">
+    <div class="modal-header">
+      <h2>Письмо исполнителю</h2>
+      <button class="modal-close" onclick="closeLetterModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Тема письма</label>
+        <input type="text" id="letter-subject" readonly style="background:#f8f9fc">
+      </div>
+      <div class="form-group">
+        <label>Текст письма</label>
+        <div class="letter-box" id="letter-body"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeLetterModal()">Закрыть</button>
+      <button class="btn btn-letter" onclick="copyLetter()">Скопировать текст</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Data model ──────────────────────────────────────────────────────────────
+const SECTIONS = [
+  { id: 'external',  label: 'Внешние поручения',           defaultSource: 'Внешний орган', hasExecutor: false },
+  { id: 'internal',  label: 'Внутренние поручения',         defaultSource: '',              hasExecutor: true  },
+  { id: 'ceo',       label: 'Поручения Генерального директора', defaultSource: 'Генеральный директор', hasExecutor: true },
+  { id: 'deputy',    label: 'Поручения Зам. Председателя Правления', defaultSource: 'Заместитель Председателя Правления', hasExecutor: true },
+  { id: 'lawyers',   label: 'Поручения юристам',            defaultSource: 'Руководитель Аппарата', hasExecutor: true },
+];
+
+let db = loadDB();
+let meetings = loadMeetings();
+let currentTab = 0;
+let currentFilter = 'all';
+let urgencyFilter = null;
+let editingId = null;
+let editingMeetingId = null;
+
+function loadDB() {
+  try { return JSON.parse(localStorage.getItem('assignments') || '[]'); } catch { return []; }
+}
+function saveDB() { localStorage.setItem('assignments', JSON.stringify(db)); }
+function loadMeetings() {
+  try { return JSON.parse(localStorage.getItem('meetings') || '[]'); } catch { return []; }
+}
+function saveMeetings() { localStorage.setItem('meetings', JSON.stringify(meetings)); }
+
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+// ─── Urgency ─────────────────────────────────────────────────────────────────
+function urgency(item) {
+  if (item.done) return 'gray';
+  if (!item.deadline) return 'green';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(item.deadline); d.setHours(0,0,0,0);
+  const diff = Math.floor((d - today) / 86400000);
+  if (diff <= 0) return 'red';
+  if (diff <= 3) return 'yellow';
+  return 'green';
+}
+
+function urgencyLabel(u) {
+  return { red: 'Просрочено', yellow: 'До 3 дней', green: 'В норме', gray: 'Исполнено' }[u];
+}
+
+function meetingUrgency(m) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(m.date); d.setHours(0,0,0,0);
+  const diff = Math.floor((d - today) / 86400000);
+  if (diff < 0) return 'gray';
+  if (diff === 0) return 'red';
+  if (diff <= 3) return 'yellow';
+  return 'green';
+}
+
+// ─── Dashboard ───────────────────────────────────────────────────────────────
+function updateDashboard() {
+  const counts = { red: 0, yellow: 0, green: 0, gray: 0 };
+  db.forEach(item => counts[urgency(item)]++);
+  document.getElementById('cnt-red').textContent = counts.red;
+  document.getElementById('cnt-yellow').textContent = counts.yellow;
+  document.getElementById('cnt-green').textContent = counts.green;
+  document.getElementById('cnt-gray').textContent = counts.gray;
+  document.getElementById('cnt-total').textContent = db.length;
+  ['red','yellow','green','gray','total'].forEach(k => {
+    document.getElementById('dash-' + k).classList.toggle('active', urgencyFilter === k || (k === 'total' && urgencyFilter === null && false));
+  });
+}
+
+function filterByUrgency(color) {
+  urgencyFilter = urgencyFilter === color ? null : color;
+  if (color && currentTab >= 5) switchTab(0);
+  currentFilter = 'all';
+  setFilterUI('all');
+  renderTable();
+  updateDashboard();
+}
+
+// ─── Navigation ──────────────────────────────────────────────────────────────
+function switchTab(idx) {
+  currentTab = idx;
+  urgencyFilter = null;
+  currentFilter = 'all';
+  setFilterUI('all');
+  document.querySelectorAll('.nav-item').forEach((el, i) => el.classList.toggle('active', i === idx));
+
+  const isMeetings = idx === 5;
+  const isAnalysis = idx === 6;
+  const isAssignments = !isMeetings && !isAnalysis;
+
+  document.getElementById('toolbar').style.display = isAssignments ? '' : 'none';
+  document.getElementById('toolbar-meetings').style.display = isMeetings ? '' : 'none';
+  document.getElementById('table-wrap').style.display = isAssignments ? '' : 'none';
+  document.getElementById('meetings-section').style.display = isMeetings ? '' : 'none';
+  document.getElementById('analysis-section').style.display = isAnalysis ? '' : 'none';
+
+  if (isAssignments) renderTable();
+  if (isMeetings) renderMeetings();
+  if (isAnalysis) renderAnalysis();
+  updateDashboard();
+}
+
+// ─── Assignments table ───────────────────────────────────────────────────────
+function renderTable() {
+  const sectionId = SECTIONS[currentTab]?.id;
+  if (!sectionId) return;
+  const search = document.getElementById('search-input').value.toLowerCase();
+  let rows = db.filter(item => item.section === sectionId);
+
+  if (urgencyFilter) rows = rows.filter(item => urgency(item) === urgencyFilter);
+  if (currentFilter !== 'all') rows = rows.filter(item => urgency(item) === currentFilter);
+  if (search) rows = rows.filter(item =>
+    (item.text||'').toLowerCase().includes(search) ||
+    (item.source||'').toLowerCase().includes(search) ||
+    (item.executor||'').toLowerCase().includes(search)
+  );
+
+  rows.sort((a, b) => {
+    const order = { red: 0, yellow: 1, green: 2, gray: 3 };
+    const ua = urgency(a), ub = urgency(b);
+    if (order[ua] !== order[ub]) return order[ua] - order[ub];
+    return (a.deadline||'').localeCompare(b.deadline||'');
+  });
+
+  const tbody = document.getElementById('table-body');
+  const section = SECTIONS[currentTab];
+  const hasExecutor = section.hasExecutor;
+  const showLetter = section.id !== 'external';
+
+  tbody.innerHTML = '';
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty"><div class="empty-icon">📋</div>Нет поручений. Нажмите «+ Добавить поручение».</div></td></tr>`;
+    return;
+  }
+
+  rows.forEach((item, idx) => {
+    const u = urgency(item);
+    const tr = document.createElement('tr');
+    tr.className = 'status-' + u;
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td><strong>${esc(item.text)}</strong>${item.note ? `<br><span style="color:#9aa5b4;font-size:12px">${esc(item.note)}</span>` : ''}</td>
+      <td>${esc(item.source)}</td>
+      <td>${esc(item.executor)}</td>
+      <td style="white-space:nowrap">${fmtDate(item.deadline)}</td>
+      <td><span class="badge badge-${u}">${urgencyLabel(u)}</span></td>
+      <td><input type="checkbox" class="status-toggle" ${item.done ? 'checked' : ''} onchange="toggleDone('${item.id}', this.checked)" title="Отметить исполненным"></td>
+      <td style="white-space:nowrap">
+        ${showLetter ? `<button class="btn btn-sm btn-letter" onclick="showLetter('${item.id}')" title="Сформировать письмо">✉</button> ` : ''}
+        <button class="btn btn-sm btn-outline" onclick="openModal('${item.id}')">✏</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteAssignment('${item.id}')">✕</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  urgencyFilter = null;
+  setFilterUI(f);
+  renderTable();
+}
+
+function setFilterUI(f) {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.trim() === { all: 'Все', red: 'Просрочено', yellow: 'До 3 дней', green: 'В норме', gray: 'Исполнено' }[f]);
+  });
+}
+
+function toggleDone(id, checked) {
+  const item = db.find(x => x.id === id);
+  if (item) { item.done = checked; saveDB(); renderTable(); updateDashboard(); }
+}
+
+function deleteAssignment(id) {
+  if (!confirm('Удалить поручение?')) return;
+  db = db.filter(x => x.id !== id);
+  saveDB(); renderTable(); updateDashboard();
+}
+
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtDate(s) {
+  if (!s) return '—';
+  const [y,m,d] = s.split('-');
+  return `${d}.${m}.${y}`;
+}
+
+// ─── Modal ───────────────────────────────────────────────────────────────────
+function openModal(id) {
+  editingId = id || null;
+  const section = SECTIONS[currentTab];
+  const item = id ? db.find(x => x.id === id) : null;
+  document.getElementById('modal-title').textContent = id ? 'Редактировать поручение' : 'Новое поручение';
+  document.getElementById('f-id').value = id || '';
+  document.getElementById('f-text').value = item ? item.text : '';
+  document.getElementById('f-source').value = item ? item.source : (section.defaultSource || '');
+  document.getElementById('f-executor').value = item ? item.executor : '';
+  document.getElementById('f-deadline').value = item ? item.deadline : '';
+  document.getElementById('f-done').checked = item ? item.done : false;
+  document.getElementById('f-analysis').value = item ? item.analysis : '';
+  document.getElementById('f-note').value = item ? item.note : '';
+  document.getElementById('modal').classList.add('open');
+  document.getElementById('f-text').focus();
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+function saveAssignment() {
+  const text = document.getElementById('f-text').value.trim();
+  if (!text) { alert('Заполните суть поручения.'); return; }
+  const deadline = document.getElementById('f-deadline').value;
+  if (!deadline) { alert('Укажите срок исполнения.'); return; }
+
+  const section = SECTIONS[currentTab];
+  const data = {
+    id: editingId || genId(),
+    section: section.id,
+    text,
+    source: document.getElementById('f-source').value.trim(),
+    executor: document.getElementById('f-executor').value.trim(),
+    deadline,
+    done: document.getElementById('f-done').checked,
+    analysis: document.getElementById('f-analysis').value.trim(),
+    note: document.getElementById('f-note').value.trim(),
+    createdAt: editingId ? (db.find(x=>x.id===editingId)||{}).createdAt : new Date().toISOString(),
+  };
+
+  if (editingId) {
+    const idx = db.findIndex(x => x.id === editingId);
+    if (idx >= 0) db[idx] = data;
+  } else {
+    db.push(data);
+  }
+
+  saveDB(); closeModal(); renderTable(); updateDashboard();
+}
+
+// ─── Letter ──────────────────────────────────────────────────────────────────
+function showLetter(id) {
+  const item = db.find(x => x.id === id);
+  if (!item) return;
+  const section = SECTIONS.find(s => s.id === item.section);
+  const executor = item.executor || '[Исполнитель]';
+  const deadline = fmtDate(item.deadline);
+  const subject = `Поручение: ${item.text.slice(0, 80)}${item.text.length > 80 ? '…' : ''}`;
+
+  const body = `Уважаемый(ая) ${executor},
+
+направляю Вам поручение для исполнения в соответствии с решением ${item.source || section.label}.
+
+ПОРУЧЕНИЕ:
+${item.text}
+
+СРОК ИСПОЛНЕНИЯ: ${deadline}
+
+Прошу Вас:
+1. Подтвердить получение настоящего поручения.
+2. Представить промежуточный отчёт об исполнении не позднее чем за 3 (три) рабочих дня до установленного срока.
+3. Направить итоговый отчёт об исполнении поручения до ${deadline}.
+${item.analysis ? `\nДля качественного исполнения рекомендуется:\n${item.analysis}\n` : ''}
+В случае возникновения обстоятельств, препятствующих исполнению в установленный срок, незамедлительно информировать меня.
+
+С уважением,
+Руководитель Аппарата`;
+
+  document.getElementById('letter-subject').value = subject;
+  document.getElementById('letter-body').textContent = body;
+  document.getElementById('letter-modal').classList.add('open');
+}
+
+function closeLetterModal() { document.getElementById('letter-modal').classList.remove('open'); }
+
+function copyLetter() {
+  const subj = document.getElementById('letter-subject').value;
+  const body = document.getElementById('letter-body').textContent;
+  const full = `Тема: ${subj}\n\n${body}`;
+  navigator.clipboard.writeText(full).then(() => {
+    const btn = event.target;
+    btn.textContent = 'Скопировано!';
+    setTimeout(() => btn.textContent = 'Скопировать текст', 2000);
+  });
+}
+
+// ─── Meetings ─────────────────────────────────────────────────────────────────
+function renderMeetings() {
+  const body = document.getElementById('meetings-body');
+  const sorted = [...meetings].sort((a, b) => (a.date + (a.time||'')).localeCompare(b.date + (b.time||'')));
+  if (sorted.length === 0) {
+    body.innerHTML = `<div class="empty"><div class="empty-icon">📅</div>Нет запланированных заседаний.</div>`;
+    return;
+  }
+  body.innerHTML = sorted.map(m => {
+    const u = meetingUrgency(m);
+    return `<div class="meeting-row">
+      <span><strong style="border-left:3px solid ${{red:'#c0392b',yellow:'#f0b429',green:'#27ae60',gray:'#adb5bd'}[u]};padding-left:6px">${fmtDate(m.date)}</strong></span>
+      <span>${m.time || '—'}</span>
+      <span><span class="badge badge-${u === 'gray' ? 'gray' : u}">${m.organ}</span></span>
+      <span>${esc(m.question)}</span>
+      <span style="white-space:nowrap">
+        <button class="btn btn-sm btn-outline" onclick="openMeetingModal('${m.id}')">✏</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteMeeting('${m.id}')">✕</button>
+      </span>
+    </div>`;
+  }).join('');
+}
+
+function openMeetingModal(id) {
+  editingMeetingId = id || null;
+  const m = id ? meetings.find(x => x.id === id) : null;
+  document.getElementById('meeting-modal-title').textContent = id ? 'Редактировать заседание' : 'Новое заседание';
+  document.getElementById('mf-id').value = id || '';
+  document.getElementById('mf-date').value = m ? m.date : '';
+  document.getElementById('mf-time').value = m ? m.time : '';
+  document.getElementById('mf-organ').value = m ? m.organ : 'Комитет';
+  document.getElementById('mf-question').value = m ? m.question : '';
+  document.getElementById('meeting-modal').classList.add('open');
+}
+
+function closeMeetingModal() { document.getElementById('meeting-modal').classList.remove('open'); }
+
+function saveMeeting() {
+  const date = document.getElementById('mf-date').value;
+  const question = document.getElementById('mf-question').value.trim();
+  if (!date || !question) { alert('Заполните дату и вопрос на рассмотрении.'); return; }
+  const data = {
+    id: editingMeetingId || genId(),
+    date,
+    time: document.getElementById('mf-time').value,
+    organ: document.getElementById('mf-organ').value,
+    question,
+  };
+  if (editingMeetingId) {
+    const idx = meetings.findIndex(x => x.id === editingMeetingId);
+    if (idx >= 0) meetings[idx] = data;
+  } else {
+    meetings.push(data);
+  }
+  saveMeetings(); closeMeetingModal(); renderMeetings();
+}
+
+function deleteMeeting(id) {
+  if (!confirm('Удалить заседание?')) return;
+  meetings = meetings.filter(x => x.id !== id);
+  saveMeetings(); renderMeetings();
+}
+
+// ─── Analysis ────────────────────────────────────────────────────────────────
+function renderAnalysis() {
+  const section = document.getElementById('analysis-section');
+  const items = db
+    .filter(x => !x.done && x.analysis)
+    .sort((a, b) => {
+      const order = { red: 0, yellow: 1, green: 2 };
+      return (order[urgency(a)] ?? 3) - (order[urgency(b)] ?? 3) || (a.deadline||'').localeCompare(b.deadline||'');
+    });
+
+  if (items.length === 0) {
+    section.innerHTML = `<div class="empty"><div class="empty-icon">💡</div>Нет действующих поручений с заполненными рекомендациями по анализу.</div>`;
+    return;
+  }
+
+  section.innerHTML = items.map(item => {
+    const u = urgency(item);
+    const sec = SECTIONS.find(s => s.id === item.section);
+    return `<div class="analysis-card">
+      <div class="analysis-card-header">
+        <span class="badge badge-${u}">${urgencyLabel(u)}</span>
+        <strong style="flex:1">${esc(item.text)}</strong>
+        <span class="analysis-card-meta">${sec ? sec.label : ''} · срок ${fmtDate(item.deadline)}</span>
+      </div>
+      <div class="analysis-card-body">${esc(item.analysis)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── Close modals on overlay click ───────────────────────────────────────────
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+updateDashboard();
+renderTable();
+</script>
+</body>
+</html>
